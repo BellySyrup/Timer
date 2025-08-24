@@ -1,7 +1,7 @@
-@file:Suppress("KotlinConstantConditions", "SpellCheckingInspection", "DEPRECATION")
-
 package com.example.timer2.presentation
 
+import android.annotation.SuppressLint
+import android.app.admin.DevicePolicyManager
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.Vibrator
@@ -23,40 +23,56 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Button
-import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
-import androidx.wear.compose.material.Stepper
-import androidx.wear.compose.material.StepperDefaults
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
 import android.content.Context
+import android.content.Intent
 import android.media.MediaPlayer
-import android.media.TimedText
 import androidx.compose.foundation.background
 import com.example.timer2.R
 
 import androidx.compose.runtime.LaunchedEffect
 import android.os.BatteryManager
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.VibratorManager
+import androidx.compose.foundation.layout.size
+//import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.curvedText
+import android.view.KeyEvent
 
 
 class MainActivity : ComponentActivity() {
+
     private var countDownTimer: CountDownTimer? = null
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    private var countdownRunning = false
 
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setTheme(android.R.style.Theme_DeviceDefault)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
-        val testing = true
+        val testing = false
         val enableTime = true
-        val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
-        val buzz = longArrayOf(0, 500)
-        val buzzbuzz = longArrayOf(0, 500, 50, 500)
-        val buzzbuzzbuzz = longArrayOf(0, 500, 50, 500, 50, 500)
-        val longbuzz = longArrayOf(0, 2000)
+
+        val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vm.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        fun vibe(pat: Int){
+            var pattern = longArrayOf(0, 500)
+            when(pat){
+                1 -> { pattern = longArrayOf(0, 500) }
+                2 -> { pattern = longArrayOf(0, 500, 50, 500) }
+                3 -> { pattern = longArrayOf(0, 500, 50, 500, 50, 500) }
+            }
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
+        }
 
         fun getBatteryPercentage(context: Context): Int {
             val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
@@ -66,89 +82,87 @@ class MainActivity : ComponentActivity() {
         setContent {
 
             MaterialTheme {
-                println("After MaterialTheme")
                 val context = LocalContext.current
-                val batteryPct = getBatteryPercentage(LocalContext.current)
-
                 var maxtime by remember { mutableIntStateOf(120) }
-                if(testing){
-                    maxtime = 20
-                }
+                if(testing){ maxtime = 10 }
+
                 var text by remember { mutableStateOf(maxtime.toString()) }
-
                 CenteredText(secondsLeft = text.toInt())
-                if(enableTime){MyTime(batteryPct)}
+                if(enableTime){MyTime(getBatteryPercentage(LocalContext.current))}
 
-                    println("Before Box Declaration")
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    println("Inside Box, Before Button Declaration")
 
                     Button(
                         onClick = {
-                            println("Button Clicked")
-
+//                            startActivity(startMain)
+                            countdownRunning = true
+                            vibe(1)
                             playMp3(context, R.raw.beep1)
-                            vibrator.vibrate(buzz, -1)
+//                            println('a')
+//                            startLockTask()
+//                            println('b')
 
-                            println("Before countDownTimer")
+
                             countDownTimer?.cancel()
                             countDownTimer = object: CountDownTimer(maxtime.toLong()*1000,1000){
 
                                 override fun onTick(millisUntilFinished: Long){
                                     val secondsLeft = millisUntilFinished / 1000
-                                    println("Inside onTick")
                                     text=secondsLeft.toString()
-                                    println("After text=secondsLeft.toString()")
+
                                     when (secondsLeft) {
                                         60L -> {
-                                            vibrator.vibrate(buzz, -1)
+                                            vibe(1)
                                             playMp3(context, R.raw.beep1)
                                         }
                                         30L -> {
-                                            vibrator.vibrate(buzzbuzz, -1)
+                                            vibe(2)
                                             playMp3(context, R.raw.beep2)
                                         }
                                         10L -> {
-                                            vibrator.vibrate(buzzbuzzbuzz, -1)
+                                            vibe(3)
                                             playMp3(context, R.raw.beep3)
                                         }
                                         5L -> {
-                                            playMp3(context, R.raw.beep1)
-                                            vibrator.vibrate(buzz, -1)
+                                            vibe(1)
+                                            playMp3(context, R.raw.dbm5)
                                         }
                                         4L -> {
-                                            playMp3(context, R.raw.beep1)
-                                            vibrator.vibrate(buzz, -1)
+                                            vibe(1)
+                                            playMp3(context, R.raw.dbm4)
                                         }
                                         3L -> {
-                                            playMp3(context, R.raw.beep1)
-                                            vibrator.vibrate(buzz, -1)
+                                            vibe(1)
+                                            playMp3(context, R.raw.dbm3)
                                         }
                                         2L -> {
-                                            playMp3(context, R.raw.beep1)
-                                            vibrator.vibrate(buzz, -1)
+                                            vibe(1)
+                                            playMp3(context, R.raw.dbm2)
                                         }
                                         1L -> {
-                                            playMp3(context, R.raw.beep1)
-                                            vibrator.vibrate(buzz, -1)
+                                            vibe(1)
+                                            playMp3(context, R.raw.dbm1)
                                         }
                                         0L -> {
+                                            vibe(1)
                                             playMp3(context, R.raw.beep3)
-                                            vibrator.vibrate(longbuzz, -1)
                                         }
                                         else -> {}
                                     }
 
                                 }
+
                                 override fun onFinish() {
                                     text=maxtime.toString()
+                                    countdownRunning = false
                                 }
+
                             }.start()
                         }
-                        ,modifier = Modifier.alpha(0f)
+                        ,modifier = Modifier.alpha(0f).fillMaxSize()
                     ) {
 
                     }
@@ -157,7 +171,15 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
+//    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+//        println("onKeyDown")
+//        println(countdownRunning)
+//        if (countdownRunning) {
+//            // Ignore back / other key presses
+//            return true
+//        }
+//        return super.onKeyDown(keyCode, event)
+//    }
 }
 @Composable
 fun MyTime(bat: Int){
@@ -165,14 +187,7 @@ fun MyTime(bat: Int){
         startCurvedContent = {
             curvedText(
                 text=bat.toString()+"%",
-                fontSize = 14.sp,
-                color = if(bat < 25){
-                    Color.Red
-                } else if(bat < 50){
-                    Color.Yellow
-                } else{
-                    Color.White
-                }
+                fontSize = 14.sp
             )
         }
     )
@@ -182,34 +197,18 @@ fun CenteredText(secondsLeft: Int) {
 
     val isAlt = remember {mutableStateOf(false)}
 
-    LaunchedEffect(secondsLeft){
-        isAlt.value = !isAlt.value
-    }
+    LaunchedEffect(secondsLeft){ if(secondsLeft<=5){ isAlt.value = !isAlt.value } else { isAlt.value = true } }
 
-    val primaryColor = Color(0xFF43A047)
-
-    val secondaryColor = Color(0xFF000000)
-    if(secondsLeft > 5){
-        isAlt.value = true
-    }
     Box(
         modifier = Modifier.fillMaxSize()
-            .background(if( isAlt.value ) {
-                Color.Black
-            } else {
-                Color.White
-            }),
-        contentAlignment = Alignment.Center // centers content in the Box
+            .background(if( isAlt.value ) { Color.Black } else { Color.White }),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = secondsLeft.toString(),
             fontSize = 90.sp,
             fontWeight = FontWeight.Bold,
-            color = if( isAlt.value ) {
-                primaryColor
-            } else {
-                secondaryColor
-            }
+            color = if( isAlt.value ) { Color(0xFF43A047) } else { Color.Black }
         )
     }
 }
@@ -221,3 +220,5 @@ fun playMp3(context: Context, resId: Int) {
     }
     mediaPlayer.start()
 }
+
+
